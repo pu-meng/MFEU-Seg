@@ -1,8 +1,8 @@
-# SwiftFuse
+# MFEU-Seg
 
-Official PyTorch implementation of **SwiftFuse: A Skin Lesion Segmentation Network Combining Complementary Feature Modeling and Bidirectional Cross-Source Guidance**.
+Official PyTorch implementation of **MFEU-Seg: Multi-scale Feature Extraction and Utilization for Skin Lesion Segmentation**.
 
-**Authors**: Mengyu Pu, Peibo Song, and Fangxun Bao\*  
+**Authors**: Mengyu Pu, Peibo Song, Hongfan Zhao, Xin Kang, and Fangxun Bao\*  
 **Affiliation**: School of Mathematics, Shandong University, Jinan, 250100, China  
 **Correspondence**: `fxbao@sdu.edu.cn`
 
@@ -10,32 +10,36 @@ Official PyTorch implementation of **SwiftFuse: A Skin Lesion Segmentation Netwo
 
 ## Overview
 
-![SwiftFuse Architecture](assets/architecture.png)
+![MFEU-Seg Architecture](assets/architecture.png)
 
-SwiftFuse is an encoder–decoder skin lesion segmentation network unifying staged complementary feature modeling and channel-wise bidirectional cross-source guidance:
+MFEU-Seg is an encoder–decoder skin lesion segmentation network combining multi-scale feature extraction in the encoder with multi-stage feature processing and bidirectional skip guidance in the decoder:
 
-- **Encoder (`SwiftFormerEncoder` / EAA)**: Adapts an ImageNet-pretrained SwiftFormer-S backbone integrating local convolutions with Efficient Additive Attention (EAA) to aggregate global context at low computational overhead.
-- **Bottleneck & Deep Decoder (`SSB`, `DWB`, `DualStage`)**: Sequentially deploys a Spatial–Spectral Synergy Block (SSB), a Directional Wave Block (DWB), and a Dual-Branch Decoding Module (DualStage) as conditional deep refinement modules.
-- **High-Resolution Skip Connection (`DBCS`)**: Introduces a Dual-Branch Bidirectional Cross-Source Skip-Connection Module (DBCS) at the highest-resolution skip connection (`1/4` scale) to perform channel-wise bidirectional cross-source modulation between encoder boundary cues and decoder lesion-region semantics prior to fusion.
+- **Encoder (`SwiftFormerEncoder` / EAA)**: Adapts an ImageNet-pretrained SwiftFormer-S backbone integrating local convolutions with efficient additive attention (EAA) to extract multi-scale local and global representations at low computational cost.
+- **Bottleneck & Deep Decoder (`SSB`, `DWB`, `DBB`)**: Sequentially deploys a Spatial-Spectral Block (SSB), a Directional Wave Block (DWB), and a Dual-Branch Block (DBB) to enhance features via channel weighting based on frequency information, directional wave propagation, and parallel sequence modeling and local convolution.
+- **High-Resolution Skip Connection (`BGFB`)**: Introduces a Bidirectional Gated Fusion Block (BGFB) at the highest-resolution skip connection (`1/4` scale) to separately generate frequency-spatial features from encoder and decoder features and enable mutual guidance prior to concatenation.
+
+> **Implementation Naming Note**: To preserve full compatibility with existing training scripts, public APIs, and released checkpoint parameter keys, the Python package retains the original `swiftfuse` package name and internal class/attribute names (`SwiftFuse` → **MFEU-Seg**, `DualStage` → **DBB**, `DBCS` → **BGFB**). All network architectures, parameter counts (`9.84 M`), GFLOPs (`6.01`), and weights are identical to the paper.
 
 ---
 
 ## Repository Structure
 
 ```text
-SwiftFuse/
+MFEU-Seg/
 ├── swiftfuse/
 │   ├── __init__.py          # Public API: build_swiftfuse, SwiftFuse, BCEDiceLoss
 │   ├── swiftformer.py       # Official SwiftFormer-S (EAA) backbone
 │   ├── encoder.py           # Four-stage multi-scale encoder wrapper
 │   ├── wave_operator.py     # Frequency-domain damped-wave base operator
-│   ├── modules.py           # SSB, DWB, DualStage, DBCS, and DoubleConv
-│   ├── model.py             # SwiftFuse network assembly & checkpoint loader
+│   ├── modules.py           # SSB, DWB, DualStage (DBB), DBCS (BGFB), and DoubleConv
+│   ├── model.py             # MFEU-Seg (SwiftFuse) network assembly & checkpoint loader
 │   └── losses.py            # Combined BCE + Soft Dice loss
+├── experiments/
+│   └── dice-significance/   # Full 40 paired Wilcoxon tests (README.md, results.csv, reproduce.py)
 ├── splits/
-│   ├── ham10000.csv         # Deduplicated split IDs (6,983 / 1,010 / 2,020)
 │   ├── isic2017.csv         # Deduplicated split IDs (1,997 / 149 / 600)
 │   ├── isic2018.csv         # Deduplicated split IDs (1,780 / 258 / 518)
+│   ├── ham10000.csv         # Deduplicated split IDs (6,983 / 1,010 / 2,020)
 │   └── ph2.csv              # 7:1:2 split IDs (140 / 20 / 40)
 ├── train.py                 # Training script (AdamW, cosine schedule, --seed)
 ├── eval.py                  # Evaluation script (4-way flip TTA, Dice/IoU/HD95/ASSD)
@@ -48,19 +52,23 @@ SwiftFuse/
 
 ## Main Results
 
-Four-dataset equal-weight average performance across **HAM10000**, **ISIC2017**, **ISIC2018**, and **PH²** (`256×256` input resolution, 4-way flip TTA):
+Four-dataset equal-weight average performance across **ISIC2017**, **ISIC2018**, **HAM10000**, and **PH²** (`256×256` evaluation grid, 4-way flip TTA; matching Table 3 of the paper):
 
-| Method | Avg. Dice (%) ↑ | Avg. IoU (%) ↑ | Avg. HD95 (px) ↓ | Avg. ASSD (px) ↓ | Params (M) ↓ | GFLOPs ↓ |
+| Method | Params (M) ↓ | GFLOPs ↓ | Avg. Dice (%) ↑ | Avg. IoU (%) ↑ | Avg. HD95 (px) ↓ | Avg. ASSD (px) ↓ |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| U-Net 2D | 89.54 | 81.34 | 17.20 | 6.48 | 7.76 | 24.14 |
-| MambaLiteUNet | 90.18 | 82.39 | 15.32 | 6.07 | **0.91** | **1.21** |
-| CMUNeXt | 90.75 | 83.33 | 14.95 | 5.77 | 3.15 | 14.46 |
-| FuseUNet | 90.81 | 83.38 | 15.07 | 5.67 | 4.69 | 7.94 |
-| AD-GBC | 91.03 | 83.77 | 14.58 | 5.49 | 28.93 | 75.28 |
-| FocalTransNet | 91.32 | 84.27 | 12.47 | 4.77 | 32.94 | 55.51 |
-| nnU-Net 2D | 91.79 | 85.10 | 13.01 | 5.11 | 33.47 | 29.60 |
-| S3H-Net | 92.23 | 85.86 | 12.03 | 4.82 | 54.09 | 24.51 |
-| **SwiftFuse (Ours)** | **92.48** | **86.25** | **11.95** | **4.69** | 9.84 | 6.01 |
+| nnU-Net 2D | 33.47 | 29.60 | 91.79 | 85.10 | 13.01 | 5.11 |
+| VM-UNet | 27.43 | 13.20 | 88.69 | 80.57 | 20.44 | 8.86 |
+| U-Net 2D (Baseline) | 7.76 | 24.14 | 89.54 | 81.34 | 17.20 | 6.48 |
+| MambaLiteUNet | **0.91** | **1.21** | 90.18 | 82.39 | 15.32 | 6.07 |
+| CMUNeXt | 3.15 | 14.46 | 90.75 | 83.33 | 14.95 | 5.77 |
+| FuseUNet | 4.69 | 7.94 | 90.81 | 83.38 | 15.07 | 5.67 |
+| AD-GBC | 28.93 | 75.28 | 91.03 | 83.77 | 14.58 | 5.49 |
+| FocalTransNet | 32.94 | 55.51 | 91.31 | 84.26 | 14.30 | 5.44 |
+| S3H-Net | 54.09 | 24.51 | 92.23 | 85.86 | 12.03 | 4.82 |
+| SkinFormer | 6.52 | 12.53 | 90.71 | 83.25 | 15.03 | 6.51 |
+| **MFEU-Seg (Ours)** | 9.84 | 6.01 | **92.48** | **86.25** | **11.95** | **4.69** |
+
+Full paired Wilcoxon signed-rank statistical test results across all four datasets (40 comparisons with Holm correction) are provided in [`experiments/dice-significance/`](experiments/dice-significance/).
 
 ---
 
@@ -69,8 +77,8 @@ Four-dataset equal-weight average performance across **HAM10000**, **ISIC2017**,
 Tested with Python 3.10, PyTorch 2.3.0 (CUDA 12.1), on an NVIDIA GeForce RTX 4090 D (24 GB).
 
 ```bash
-conda create -n swiftfuse python=3.10 -y
-conda activate swiftfuse
+conda create -n mfeu-seg python=3.10 -y
+conda activate mfeu-seg
 pip install -r requirements.txt
 ```
 
@@ -99,9 +107,9 @@ To initialize the encoder with official ImageNet-pretrained SwiftFormer-S weight
 ### 2. Datasets & Exact Splits
 
 Download the four public dermoscopic benchmarks from their official sources:
-- [HAM10000](https://dataverse.harvard.edu/dataset.xhtml?persistentId=doi:10.7910/DVN/DBW86T)
 - [ISIC 2017](https://challenge.isic-archive.com/data/#2017)
 - [ISIC 2018](https://challenge.isic-archive.com/data/#2018)
+- [HAM10000](https://dataverse.harvard.edu/dataset.xhtml?persistentId=doi:10.7910/DVN/DBW86T)
 - [PH²](https://www.fc.up.pt/addi/ph2%20database.html)
 
 Exact deduplicated train/validation/test image ID splits used in our experiments are provided under [`splits/`](splits/).
