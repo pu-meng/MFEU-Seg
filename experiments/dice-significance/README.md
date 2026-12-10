@@ -11,7 +11,7 @@ The results cover **all 40 comparisons** from the manuscript's original signific
 
 The observed direction compares the positive and negative rank sums for the paired differences. A larger positive sum favors MFEU-Seg; a larger negative sum favors the comparator. In the tables, **Not significant** means that the adjusted p-value does not meet the threshold. An observed direction on such a row is descriptive.
 
-These tests use the recorded per-image Dice scores from the manuscript evaluations. In the HAM10000 benchmark, CMUNeXt, FuseUNet, AD-GBC, and S3H-Net used a threshold of at least 128 on the resized 8-bit masks, while MFEU-Seg and the other six models used a nonzero threshold. FocalTransNet retained its native 224 × 224 evaluation grid. These differences are part of the original evaluation and can affect the paired scores. The image- or lesion-level ranks and the pixel-pooled Dice in the main results summarize performance differently.
+These tests use the recorded per-image Dice scores from the manuscript evaluations. In the HAM10000 benchmark, CMUNeXt, FuseUNet, AD-GBC, and S3H-Net used a threshold of at least 128 on the resized 8-bit masks, while MFEU-Seg and the other six models used a nonzero threshold. FocalTransNet uses the original 224 × 224 model input and saved binary predictions. For scoring, those predictions are mapped to the common 256 × 256 grid using OpenCV nearest-neighbor interpolation (INTER_NEAREST) and compared with the original nonzero-binarized 256 × 256 ground truth. The other nine comparisons retain their recorded per-image Dice scores. The image- or lesion-level ranks and the pixel-pooled Dice in the main results summarize performance differently.
 
 ## Results
 
@@ -34,7 +34,7 @@ These tests use the recorded per-image Dice scores from the manuscript evaluatio
 | CMUNeXt | 0.0042210851 | 0.021105425 | MFEU-Seg | MFEU-Seg |
 | FuseUNet | 0.077153997 | 0.18412361 | MFEU-Seg | Not significant |
 | AD-GBC | 3.1769625e-05 | 0.00022238738 | MFEU-Seg | MFEU-Seg |
-| FocalTransNet | 4.9718046e-06 | 3.9774437e-05 | MFEU-Seg | MFEU-Seg |
+| FocalTransNet | 5.5670779e-06 | 4.4536623e-05 | MFEU-Seg | MFEU-Seg |
 | S3H-Net | 0.011076124 | 0.044304494 | Comparator | Comparator |
 | SkinFormer | 0.072618406 | 0.18412361 | MFEU-Seg | Not significant |
 
@@ -49,7 +49,7 @@ These tests use the recorded per-image Dice scores from the manuscript evaluatio
 | CMUNeXt | 7.5987591e-05 | 0.00053191314 | MFEU-Seg | MFEU-Seg |
 | FuseUNet | 3.8893569e-07 | 3.5004212e-06 | MFEU-Seg | MFEU-Seg |
 | AD-GBC | 0.06860399 | 0.13720798 | MFEU-Seg | Not significant |
-| FocalTransNet | 0.000532614 | 0.003195684 | MFEU-Seg | MFEU-Seg |
+| FocalTransNet | 0.0015659615 | 0.0093957691 | MFEU-Seg | MFEU-Seg |
 | S3H-Net | 0.03254898 | 0.097646939 | MFEU-Seg | Not significant |
 | SkinFormer | 2.4890373e-05 | 0.00019912298 | MFEU-Seg | MFEU-Seg |
 
@@ -64,7 +64,7 @@ These tests use the recorded per-image Dice scores from the manuscript evaluatio
 | CMUNeXt | 1.7448459e-11 | 3.4896918e-11 | MFEU-Seg | MFEU-Seg |
 | FuseUNet | 6.248863e-71 | 5.6239767e-70 | MFEU-Seg | MFEU-Seg |
 | AD-GBC | 3.4471804e-33 | 2.0683082e-32 | MFEU-Seg | MFEU-Seg |
-| FocalTransNet | 4.0362632e-40 | 2.8253842e-39 | MFEU-Seg | MFEU-Seg |
+| FocalTransNet | 1.8702708e-42 | 1.3091895e-41 | MFEU-Seg | MFEU-Seg |
 | S3H-Net | 0.0056535628 | 0.0056535628 | MFEU-Seg | MFEU-Seg |
 | SkinFormer | 3.7584952e-12 | 1.5033981e-11 | MFEU-Seg | MFEU-Seg |
 
@@ -79,7 +79,7 @@ These tests use the recorded per-image Dice scores from the manuscript evaluatio
 | CMUNeXt | 1.4300893e-05 | 0.00012870804 | MFEU-Seg | MFEU-Seg |
 | FuseUNet | 0.12471638 | 0.49886554 | MFEU-Seg | Not significant |
 | AD-GBC | 0.0040521098 | 0.024312659 | MFEU-Seg | MFEU-Seg |
-| FocalTransNet | 0.0066578736 | 0.033289368 | MFEU-Seg | MFEU-Seg |
+| FocalTransNet | 0.0042444521 | 0.024312659 | MFEU-Seg | MFEU-Seg |
 | S3H-Net | 0.80572698 | 1 | Comparator | Not significant |
 | SkinFormer | 0.00028057558 | 0.001964029 | MFEU-Seg | MFEU-Seg |
 
@@ -93,4 +93,4 @@ python reproduce.py
 
 The CSV stores the number of paired observations and nonzero differences, the positive and negative rank sums, and any tied rank blocks. A tie block of `start:length` gives the 1-based position and size of a block in the ordered nonzero absolute differences. A blank field means there were no tied ranks. These aggregates suffice to reproduce the normal-approximation and exact p-values, the four Holm adjustments, and all decision labels. For the exact calculations, the script sums the two symmetric tails of the null distribution of the rank sum. For the normal approximation, it uses the variance of the signed ranks, including the effects of midranks. The export does not include image identifiers, lesion identifiers, individual scores, or predictions.
 
-To regenerate the aggregates from separate per-image result files, join the two models' Dice scores by test-image ID and subtract the matched scores. For HAM10000, first join the public metadata by image ID and perform the per-model lesion averaging above. When a result file stores only confusion counts, calculate per-image Dice as `2 * TP / (2 * TP + FP + FN)` under the original evaluation convention. Remove zero differences before rank calculation; sum the midranks by sign.
+To regenerate the aggregates from separate per-image result files, join the two models' Dice scores by test-image ID and subtract the matched scores. For HAM10000, first join the public metadata by image ID and perform the per-model lesion averaging above. When a result file stores only confusion counts, calculate per-image Dice as `2 * TP / (2 * TP + FP + FN)` under the original evaluation convention. Use the 256 × 256 confusion counts for FocalTransNet and the recorded counts or Dice scores for the other models. Remove zero differences before rank calculation and sum the midranks by sign.
